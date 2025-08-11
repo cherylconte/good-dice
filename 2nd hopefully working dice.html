@@ -1,0 +1,431 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Customizable Color Dice</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #f0f0f0;
+    user-select: none;
+  }
+  #settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 15px;
+    background: white;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    border-bottom: 1px solid #ccc;
+  }
+  #settings > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+  }
+  label {
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+  input[type=number], select, input[type=color] {
+    padding: 5px;
+    font-size: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  button {
+    padding: 8px 16px;
+    font-size: 1rem;
+    cursor: pointer;
+    border: none;
+    background-color: #0066cc;
+    color: white;
+    border-radius: 4px;
+    margin-top: 20px;
+    flex-shrink: 0;
+  }
+  button:hover {
+    background-color: #004a99;
+  }
+  #dice-container {
+    margin-top: 10px;
+    padding: 15px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 0 8px rgba(0,0,0,0.15);
+    min-height: 400px;
+    max-height: 700px;
+    overflow: auto;
+    position: relative;
+  }
+  .die {
+    width: 140px;
+    height: 140px;
+    border-radius: 22px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.35);
+    cursor: grab;
+    user-select: none;
+    position: absolute;
+    perspective: 600px;
+    transform-style: preserve-3d;
+    transition: transform 0.6s;
+    user-select:none;
+    touch-action:none;
+  }
+  .die:active {
+    cursor: grabbing;
+  }
+  .die.flipped {
+    transform: rotateX(180deg);
+  }
+  .face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .front {
+    font-weight: bold;
+    font-size: 4.5rem;
+    transform: rotateX(0deg);
+  }
+  .back {
+    font-weight: bold;
+    font-size: 4.5rem;
+    border: 4px solid;
+    transform: rotateX(180deg);
+  }
+  /* Dot styles for dice faces (front and back) */
+  .dots-container {
+    position: relative;
+    width: 75%;
+    height: 75%;
+  }
+  .dot {
+    position: absolute;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+  }
+  /* Positions for the 9 possible dot spots on a dice face */
+  .dot1 { top: 12%; left: 12%; }
+  .dot2 { top: 12%; left: 50%; transform: translateX(-50%);}
+  .dot3 { top: 12%; right: 12%; }
+  .dot4 { top: 50%; left: 12%; transform: translateY(-50%);}
+  .dot5 { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .dot6 { top: 50%; right: 12%; transform: translateY(-50%);}
+  .dot7 { bottom: 12%; left: 12%; }
+  .dot8 { bottom: 12%; left: 50%; transform: translateX(-50%);}
+  .dot9 { bottom: 12%; right: 12%; }
+</style>
+</head>
+<body>
+
+
+<div id="settings">
+  <div>
+    <label for="minDie">Min Number:</label>
+    <input type="number" id="minDie" value="1" min="0" max="20" />
+  </div>
+  <div>
+    <label for="maxDie">Max Number:</label>
+    <input type="number" id="maxDie" value="9" min="1" max="20" />
+  </div>
+  <div>
+    <label for="numDice">Number of Dice:</label>
+    <input type="number" id="numDice" value="5" min="1" max="20" />
+  </div>
+  <div>
+    <label for="faceType">Face Type:</label>
+    <select id="faceType">
+      <option value="dots">Dots (1–9 only)</option>
+      <option value="numbers">Numbers</option>
+    </select>
+  </div>
+  <div>
+    <label for="diceColor">Dice Color:</label>
+    <input type="color" id="diceColor" value="#ffffff" />
+  </div>
+  <div>
+    <label for="dotColor">Dot Color:</label>
+    <input type="color" id="dotColor" value="#222222" />
+  </div>
+  <div>
+    <label for="numberColor">Number Color:</label>
+    <input type="color" id="numberColor" value="#222222" />
+  </div>
+  <button id="createDiceBtn">Create Dice</button>
+</div>
+
+
+<div id="dice-container"></div>
+
+
+<script>
+(() => {
+  const diceContainer = document.getElementById('dice-container');
+  const createBtn = document.getElementById('createDiceBtn');
+  const minDieInput = document.getElementById('minDie');
+  const maxDieInput = document.getElementById('maxDie');
+  const numDiceInput = document.getElementById('numDice');
+  const faceTypeSelect = document.getElementById('faceType');
+  const diceColorInput = document.getElementById('diceColor');
+  const dotColorInput = document.getElementById('dotColor');
+  const numberColorInput = document.getElementById('numberColor');
+
+
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+
+  // Dot patterns for 1 to 9
+  const dotPatterns = {
+    1: ['dot5'],
+    2: ['dot1','dot9'],
+    3: ['dot1','dot5','dot9'],
+    4: ['dot1','dot3','dot7','dot9'],
+    5: ['dot1','dot3','dot5','dot7','dot9'],
+    6: ['dot1','dot2','dot3','dot7','dot8','dot9'],
+    7: ['dot1','dot2','dot3','dot5','dot7','dot8','dot9'],
+    8: ['dot1','dot2','dot3','dot4','dot6','dot7','dot8','dot9'],
+    9: ['dot1','dot2','dot3','dot4','dot5','dot6','dot7','dot8','dot9'],
+  };
+
+
+  function createDotFace(number, dotColor) {
+    const container = document.createElement('div');
+    container.className = 'dots-container';
+    const dots = dotPatterns[number] || [];
+    dots.forEach(dotClass => {
+      const dot = document.createElement('div');
+      dot.className = 'dot ' + dotClass;
+      dot.style.backgroundColor = dotColor;
+      container.appendChild(dot);
+    });
+    return container;
+  }
+
+
+  function createFace(value, faceClass, faceType, diceColor, dotColor, numberColor) {
+    const face = document.createElement('div');
+    face.className = 'face ' + faceClass;
+    face.style.backgroundColor = diceColor;
+    face.style.color = numberColor;
+    if(faceClass === 'back') {
+      face.style.borderColor = numberColor;
+    }
+
+
+    if(faceType === 'dots' && value >=1 && value <=9) {
+      face.appendChild(createDotFace(value, dotColor));
+    } else {
+      face.textContent = value;
+    }
+    return face;
+  }
+
+
+  function createDie(value, min, max, index, faceType, diceColor, dotColor, numberColor) {
+    const die = document.createElement('div');
+    die.className = 'die';
+
+
+    const front = createFace(value, 'front', faceType, diceColor, dotColor, numberColor);
+    const back = createFace(value, 'back', faceType, diceColor, dotColor, numberColor);
+
+
+    die.appendChild(front);
+    die.appendChild(back);
+
+
+    die.dataset.min = min;
+    die.dataset.max = max;
+    die.dataset.value = value;
+    die.dataset.flipped = 'false';
+    die.dataset.faceType = faceType;
+
+
+    // Position dice in a grid-ish layout inside container initially
+    const cols = Math.floor(diceContainer.clientWidth / 150);
+    const x = (index % cols) * 150 + 10;
+    const y = Math.floor(index / cols) * 150 + 10;
+
+
+    die.style.left = x + 'px';
+    die.style.top = y + 'px';
+
+
+    // Flip on click/tap
+    die.addEventListener('click', () => rollDie(die));
+    die.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      rollDie(die);
+    }, {passive:false});
+
+
+    // Drag support
+    let drag = false;
+    let startX, startY, origX, origY;
+
+
+    function onPointerDown(e) {
+      e.preventDefault();
+      drag = true;
+      startX = e.clientX || e.touches[0].clientX;
+      startY = e.clientY || e.touches[0].clientY;
+      origX = parseInt(die.style.left);
+      origY = parseInt(die.style.top);
+      die.style.cursor = 'grabbing';
+      die.style.zIndex = 10000;
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    }
+
+
+    function onPointerMove(e) {
+      if (!drag) return;
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+      const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+      if (clientX === undefined || clientY === undefined) return;
+
+
+      let newX = origX + (clientX - startX);
+      let newY = origY + (clientY - startY);
+
+
+      // Clamp inside container
+      newX = Math.min(Math.max(newX, 0), diceContainer.clientWidth - die.clientWidth);
+      newY = Math.min(Math.max(newY, 0), diceContainer.clientHeight - die.clientHeight);
+
+
+      die.style.left = newX + 'px';
+      die.style.top = newY + 'px';
+    }
+
+
+    function onPointerUp(e) {
+      drag = false;
+      die.style.cursor = 'grab';
+      die.style.zIndex = '';
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    }
+
+
+    die.addEventListener('pointerdown', onPointerDown);
+
+
+    return die;
+  }
+
+
+  function rollDie(die) {
+    if(die.dataset.flipped === 'true') return; // ignore if currently flipping
+
+
+    const min = parseInt(die.dataset.min);
+    const max = parseInt(die.dataset.max);
+    const faceType = die.dataset.faceType;
+
+
+    const currentValue = parseInt(die.dataset.value);
+    let newValue;
+    do {
+      newValue = randomInt(min, max);
+    } while(newValue === currentValue && max - min > 0);
+
+
+    const front = die.querySelector('.front');
+    const back = die.querySelector('.back');
+
+
+    // Clear faces
+    front.textContent = '';
+    back.textContent = '';
+    while(front.firstChild) front.removeChild(front.firstChild);
+    while(back.firstChild) back.removeChild(back.firstChild);
+
+
+    // Use current colors (re-read from styles)
+    const diceColor = front.style.backgroundColor;
+    const dotColor = faceType === 'dots' ? dotColorInput.value : null;
+    const numberColor = front.style.color;
+
+
+    // Rebuild faces with new value
+    if(faceType === 'dots' && newValue >= 1 && newValue <=9) {
+      front.appendChild(createDotFace(newValue, dotColor));
+      back.appendChild(createDotFace(newValue, dotColor));
+    } else {
+      front.textContent = newValue;
+      back.textContent = newValue;
+    }
+
+
+    die.classList.add('flipped');
+    die.dataset.flipped = 'true';
+
+
+    setTimeout(() => {
+      die.classList.remove('flipped');
+      die.dataset.value = newValue;
+      die.dataset.flipped = 'false';
+    }, 300);
+  }
+
+
+  function createDice() {
+    diceContainer.innerHTML = '';
+
+
+    let min = parseInt(minDieInput.value);
+    let max = parseInt(maxDieInput.value);
+    let count = parseInt(numDiceInput.value);
+    let faceType = faceTypeSelect.value;
+    let diceColor = diceColorInput.value;
+    let dotColor = dotColorInput.value;
+    let numberColor = numberColorInput.value;
+
+
+    if(min > max) {
+      alert('Min number must be less or equal to max number');
+      return;
+    }
+    if(count < 1) {
+      alert('Number of dice must be at least 1');
+      return;
+    }
+
+
+    for(let i=0; i<count; i++) {
+      const value = randomInt(min, max);
+      const die = createDie(value, min, max, i, faceType, diceColor, dotColor, numberColor);
+      diceContainer.appendChild(die);
+    }
+  }
+
+
+  createBtn.addEventListener('click', createDice);
+
+
+  createDice();
+
+
+})();
+</script>
+
+
+</body>
+</html>
